@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Capstone AMR 3D — ระบบส่งตะกร้า A–B–C &amp; UR จัดชุด A/B</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+
+      <button id="btn-hud-restore" class="btn hud-restore-btn hidden" type="button" title="แสดงแถบควบคุม (H)">
+        แสดง HUD (H)
+      </button>
+
+      <!-- Presentation Mode Overlay (Hidden unless body.present-mode is active) -->
+      <div id="present-overlay" class="present-overlay hidden" aria-label="โหมดนำเสนอ">
+        <div class="present-top-bar">
+          <span class="present-live-tag">PRESENT</span>
+          <div class="present-story-tabs" role="group" aria-label="สลับเรื่องราว Lab และโรงงาน">
+            <button id="btn-present-part1" class="present-story-tab" type="button" title="Part 1: ระบบหยิบตามออเดอร์ใน Lab ชั้น 9">
+              1. Lab ชั้น 9
+            </button>
+            <button id="btn-present-part2" class="present-story-tab" type="button" title="Part 2: ขยายผลสู่โรงงานจริง (Warehouse)">
+              2. โรงงานจริง
+            </button>
+          </div>
+          <select id="present-scene-select" class="present-select" aria-label="เลือกฉากนำเสนอ">
+            <option value="orderPick">Part 1 · หยิบตามออเดอร์ (Lab)</option>
+            <option value="warehouse">Part 2 · Warehouse (โรงงาน)</option>
+            <option value="stationA">สถานี A · จัดชุดขึ้น MiR200</option>
+            <option value="kitting">UR จัดชุด A/B + กล้อง QC</option>
+            <option value="abc">ส่งตะกร้า A–B–C</option>
+          </select>
+          <select id="present-mode-select" class="present-select present-select-sub" aria-label="เลือกกรณีจำลอง"></select>
+          <button id="btn-present-autotour" class="present-pill-btn active" type="button" title="สลับ Auto-Tour กล้องอัตโนมัติ (คีย์ A)">
+            <i class="present-dot"></i>Auto-Tour: เปิด
+          </button>
+          <button id="btn-present-theme" class="present-pill-btn" type="button" title="สลับสตูดิโอมืด/สว่างสำหรับโปรเจกเตอร์ (คีย์ L)">
+            สตูดิโอ: มืด
+          </button>
+          <button id="btn-present-fullscreen" class="present-pill-btn" type="button" title="เต็มจอ (คีย์ F)">
+            เต็มจอ
+          </button>
+          <button id="btn-exit-present" class="present-pill-btn exit" type="button" title="ออกจากโหมด Present (คีย์ P หรือ Esc)">
+            ออก (Esc)
+          </button>
+        </div>
+
+        <div class="present-caption-bar" aria-live="polite">
+          <div id="present-progress-track" class="present-progress-track" title="คลิกเพื่อเลื่อนช่วงเวลา">
+            <div id="present-progress-fill" class="present-progress-fill"></div>
+          </div>
+          <div class="present-caption-body">
+            <div class="present-ctrl-group">
+              <button id="btn-present-play" class="present-ctrl-btn primary" type="button" title="เล่น/หยุด (Space)">หยุด</button>
+              <button id="btn-present-restart" class="present-ctrl-btn" type="button" title="เริ่มใหม่">เริ่มใหม่</button>
+              <button id="btn-present-speed" class="present-ctrl-btn speed" type="button" title="ปรับความเร็ว">1×</button>
+            </div>
+            <div class="present-narrative">
+              <div class="present-narrative-meta">
+                <span id="present-part-badge" class="present-part-badge">Part 1 · Lab Prototype</span>
+                <span id="present-shot-chip" class="present-shot-chip">Auto-Tour · ภาพรวมระบบ</span>
+                <span id="present-time" class="present-time">00.0s / 24.0s</span>
+              </div>
+              <div id="present-subtitle" class="present-subtitle">กำลังเตรียมฉากจำลอง…</div>
+            </div>
+            <div id="present-kpi-pill" class="present-kpi-pill tone-cyan">พร้อมนำเสนอ</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Left Title, Scene Switcher & Hybrid Decluttered Toolbar -->
+      <header class="hud-card hud-top-left">
+        <div class="title-row">
+          <h1 id="scene-title">Capstone AMR 3D · A–B–C</h1>
+          <span class="sim-badge" id="sim-badge">ภาพจำลองอธิบาย Flow</span>
+        </div>
+        <div class="header-action-row">
+          <label class="scene-select-wrap" for="scene-selector">
+            <span class="scene-select-label">ฉาก</span>
+            <select id="scene-selector" class="scene-select" aria-label="เลือกฉากจำลอง">
+              <option value="abc">ส่งตะกร้า A–B–C</option>
+              <option value="kitting">UR จัดชุด A/B + ตรวจด้วยกล้อง</option>
+              <option value="stationA">สถานี A · จัดชุดและรับตะกร้าขึ้น MiR200</option>
+              <option value="orderPick">Part 1 · หยิบตามออเดอร์ (Lab ชั้น 9)</option>
+              <option value="warehouse">Part 2 · Warehouse (ขยายผลโรงงาน)</option>
+            </select>
+          </label>
+          <button id="btn-enter-present" class="btn btn-present-launch" type="button" title="เปิดโหมดนำเสนอ Auto-Tour + คำบรรยาย (คีย์ P)">
+            โหมด Present
+          </button>
+          <button id="btn-story-swap" class="btn btn-story-swap hidden" type="button" title="สลับระหว่าง Part 1 (Lab) กับ Part 2 (โรงงาน)">
+            ไป Part 2 · โรงงาน →
+          </button>
+          <button id="btn-toggle-hud" class="btn btn-subtle btn-hud-hide" type="button" title="ซ่อน/แสดง HUD (คีย์ H)">
+            ซ่อน HUD
+          </button>
+        </div>
+        <p class="disclaimer" id="scene-disclaimer">
+          ระยะทาง มุมจอด และเวลาเป็นค่าสมมติสำหรับอธิบายการทำงาน (ปรับค่าได้ใน
+          <code>src/config/simulationConfig.js</code>)
+        </p>
+        <div class="legend-row" id="legend-abc">
+          <span class="legend-item"><i class="dot amber"></i>M1 · วงทางเดียว A → B → A</span>
+          <span class="legend-item"><i class="dot cyan"></i>M2 / M3 · วงทางเดียว B → C → B</span>
+          <span class="legend-item"><i class="dot mint"></i>ตะกร้า &amp; เซนเซอร์ยืนยัน B</span>
+        </div>
+        <div class="legend-row hidden" id="legend-kitting">
+          <span class="legend-item"><i class="dot blue"></i>แหวน (Ring)</span>
+          <span class="legend-item"><i class="dot amber"></i>บล็อก (Block)</span>
+          <span class="legend-item"><i class="dot mint"></i>ตรวจ QC จำลอง (A: แหวน-บล็อก-แหวน · B: บล็อก-แหวน-บล็อก)</span>
+        </div>
+        <div class="legend-row hidden" id="legend-station-a">
+          <span class="legend-item"><i class="dot orange"></i>บล็อกส้ม</span>
+          <span class="legend-item"><i class="dot blue"></i>แหวนฟ้า</span>
+          <span class="legend-item"><i class="dot mint"></i>ตะกร้า &amp; เซนเซอร์→WISE-4012</span>
+          <span class="legend-item lab-pending-chip">รอวัดใน Lab: ระยะจอด/ความสูง/กล้อง/รุ่นเซนเซอร์</span>
+        </div>
+        <div class="legend-row hidden" id="legend-order-pick">
+          <span class="legend-item"><i class="dot gold"></i>สิงห์ (T1)</span>
+          <span class="legend-item"><i class="dot blue"></i>Crystal (T2)</span>
+          <span class="legend-item"><i class="dot mint"></i>M1 (AMR+UR) · M2/M3</span>
+          <span class="legend-item lab-pending-chip">QR วัดระยะ &amp; วิธีส่งต่อ: รอยืนยันใน Lab</span>
+        </div>
+        <div class="legend-row hidden" id="legend-warehouse">
+          <span class="legend-item"><i class="dot gold"></i>สิงห์ 2</span>
+          <span class="legend-item"><i class="dot blue"></i>Crystal 1</span>
+          <span class="legend-item"><i class="dot cyan"></i>Sol 1: เส้นตรง (AMR ไม่มีแขน)</span>
+          <span class="legend-item"><i class="dot mint"></i>Sol 2: แวะคลังย่อย (AMR ติด UR)</span>
+        </div>
+      </header>
+
+      <!-- Top-Right Live State Machine Readout -->
+      <aside class="hud-card hud-top-right" aria-live="polite">
+        <div class="status-header">
+          <span id="round-pill" class="pill pill-round">รอบ 1 / 2 · ผู้รับ M2</span>
+          <span id="sensor-pill" class="pill pill-sensor">เซนเซอร์ B: รอรับ</span>
+        </div>
+        <div class="station-a-status-row hidden" id="station-a-status-row">
+          <span id="sa-qc-pill" class="pill pill-sensor pill-mini">กล้อง QC บนโต๊ะ: รอจัดชุด</span>
+          <span id="sa-sensor-pill" class="pill pill-sensor pill-mini">เซนเซอร์บนรถ: รอตะกร้า</span>
+          <span id="sa-arm-pill" class="pill pill-sensor pill-mini">แขน UR พ้นรถ: รอวาง</span>
+        </div>
+        <div class="op-orders-list hidden" id="op-orders-list"></div>
+        <div class="wh-dispatch-card hidden" id="wh-dispatch-card"></div>
+        <div class="phase-code" id="phase-code">WAIT_BASKET_A</div>
+        <div class="phase-label" id="phase-label">สถานี A: ตรวจพบตะกร้า B01 พร้อมหยิบ</div>
+        <div class="meta-row">
+          <span>สถานะถาด/ตะกร้า: <strong id="carrier-text">STATION_A</strong></span>
+          <span id="time-readout">00.0s / 56.0s</span>
+        </div>
+      </aside>
+
+      <!-- Bottom Control Dock -->
+      <footer class="hud-card hud-bottom">
+        <div class="controls-top">
+          <!-- Camera Presets (ABC Scene) -->
+          <div class="btn-group" id="views-abc" role="group" aria-label="มุมกล้อง">
+            <button id="btn-overview" class="btn btn-view active" type="button">
+              ภาพรวม
+            </button>
+            <button id="btn-station-b" class="btn btn-view btn-accent" type="button">
+              ดูการส่งต่อที่ B
+            </button>
+            <button id="btn-b-r1" class="btn btn-subtle" type="button" title="ข้ามไปดูการส่งต่อที่ B รอบที่ 1 (M2 รับ)">
+              B รอบ 1 (M2)
+            </button>
+            <button id="btn-b-r2" class="btn btn-subtle" type="button" title="ข้ามไปดูการส่งต่อที่ B รอบที่ 2 (M3 รับ)">
+              B รอบ 2 (M3)
+            </button>
+          </div>
+
+          <!-- Kitting Scene Controls (Camera + Order A/B + Normal/Missing S3 + AMR Toggle) -->
+          <div class="btn-group hidden" id="controls-kitting" role="group" aria-label="ควบคุมฉากจัดชุดและตรวจด้วยกล้อง">
+            <button id="btn-kit-cam-a" class="btn btn-view active" type="button">
+              จัดชุดที่ A
+            </button>
+            <button id="btn-kit-cam-overview" class="btn btn-view" type="button">
+              ภาพรวม A–B–C
+            </button>
+            <button id="btn-kit-cam-b" class="btn btn-subtle" type="button">
+              ส่งต่อที่ B
+            </button>
+
+            <div class="seg-group" role="group" aria-label="ออเดอร์">
+              <button id="btn-order-a" class="btn btn-seg active" type="button">ออเดอร์ A</button>
+              <button id="btn-order-b" class="btn btn-seg" type="button">ออเดอร์ B</button>
+            </div>
+
+            <div class="seg-group" role="group" aria-label="เงื่อนไขตรวจ QC">
+              <button id="btn-fault-none" class="btn btn-seg active" type="button">ปกติ</button>
+              <button id="btn-fault-s3" class="btn btn-seg" type="button">ขาดช่อง S3</button>
+            </div>
+
+            <label class="toggle-chip" for="chk-transport-amr">
+              <input id="chk-transport-amr" type="checkbox" />
+              <span>จำลอง AMR</span>
+            </label>
+          </div>
+
+          <!-- Station A Scene Controls (3 Cameras + Set A/B + 4 Test Conditions) -->
+          <div class="btn-group hidden" id="controls-station-a" role="group" aria-label="ควบคุมฉากสถานี A">
+            <button id="btn-sa-oblique" class="btn btn-view active" type="button">
+              มุมเฉียง
+            </button>
+            <button id="btn-sa-top" class="btn btn-view" type="button">
+              มุมบน (ผังโต๊ะ)
+            </button>
+            <button id="btn-sa-side" class="btn btn-view btn-accent" type="button">
+              มุมข้าง (เซนเซอร์)
+            </button>
+
+            <div class="seg-group" role="group" aria-label="สูตรจัดชุด">
+              <button id="btn-sa-set-a" class="btn btn-seg active" type="button">Set A (ส้ม 3)</button>
+              <button id="btn-sa-set-b" class="btn btn-seg" type="button">Set B (ส้ม 2+ฟ้า 1)</button>
+            </div>
+
+            <div class="seg-group" role="group" aria-label="เงื่อนไขทดสอบ">
+              <button id="btn-sa-fault-none" class="btn btn-seg active" type="button">ปกติ</button>
+              <button id="btn-sa-fault-qc" class="btn btn-seg" type="button">QC ไม่ผ่าน</button>
+              <button id="btn-sa-fault-arm" class="btn btn-seg" type="button">แขนไม่พ้นรถ</button>
+              <button id="btn-sa-fault-sensor" class="btn btn-seg" type="button">เซนเซอร์ไม่ยืนยัน</button>
+            </div>
+          </div>
+
+          <!-- Order-Picking Scene Controls (4 Cameras + 5 Scenarios + Fault Tests) -->
+          <div class="btn-group hidden" id="controls-order-pick" role="group" aria-label="ควบคุมฉากหยิบตามออเดอร์">
+            <button id="btn-op-overview" class="btn btn-view active" type="button">ภาพรวม</button>
+            <button id="btn-op-pick" class="btn btn-view" type="button">ใกล้: QR &amp; หยิบ</button>
+            <button id="btn-op-handoff" class="btn btn-view" type="button">ใกล้: ส่งต่อกล่อง</button>
+            <button id="btn-op-delivery" class="btn btn-view btn-accent" type="button">ใกล้: ปลายทาง</button>
+
+            <select id="op-scenario-select" class="scene-select op-select" aria-label="เลือกกรณีการทำงาน">
+              <option value="single">1. ส่งจุดเดียว (A)</option>
+              <option value="dual">2. ส่งสองจุด (A, B พร้อมกัน)</option>
+              <option value="triple">3. ส่งสามจุด (A, B, C · 3 คัน)</option>
+              <option value="urgent">4. งานด่วน (คลิกเลือกจุดรับ)</option>
+              <option value="stopover">5. แวะโต๊ะระหว่างทาง</option>
+            </select>
+
+            <div class="seg-group" role="group" aria-label="เงื่อนไขทดสอบออเดอร์">
+              <button id="btn-op-fault-none" class="btn btn-seg active" type="button">ปกติ</button>
+              <button id="btn-op-fault-missing" class="btn btn-seg" type="button">ของไม่ครบ</button>
+              <button id="btn-op-fault-qr" class="btn btn-seg" type="button">อ่าน QR ไม่ได้</button>
+            </div>
+          </div>
+
+          <!-- Warehouse Scene Controls (3 Cameras + Solution 1/2 + Contextual Sub-Warehouse Stock Toggle) -->
+          <div class="btn-group hidden" id="controls-warehouse" role="group" aria-label="ควบคุมฉาก Warehouse">
+            <button id="btn-wh-overview" class="btn btn-view active" type="button">ภาพรวม</button>
+            <button id="btn-wh-station-a" class="btn btn-view" type="button">ใกล้: Station A</button>
+            <button id="btn-wh-sub" class="btn btn-view btn-accent" type="button">ใกล้: คลังย่อย</button>
+
+            <div class="seg-group" role="group" aria-label="เลือก Solution">
+              <button id="btn-wh-sol1" class="btn btn-seg active" type="button">Sol 1 · 3/3 (ไร้แขน)</button>
+              <button id="btn-wh-sol2" class="btn btn-seg" type="button">Sol 2 · แวะคลังย่อย (ติด UR)</button>
+            </div>
+
+            <div class="seg-group hidden" id="wh-stock-group" role="group" aria-label="สต็อกคลังย่อย">
+              <button id="btn-wh-stock-ok" class="btn btn-seg active" type="button">คลังย่อยมีของ</button>
+              <button id="btn-wh-stock-empty" class="btn btn-seg" type="button">คลังย่อยหมด (HOLD)</button>
+            </div>
+          </div>
+
+          <!-- Shared Playback Controls -->
+          <div class="btn-group" role="group" aria-label="ควบคุมแอนิเมชัน">
+            <button id="btn-play" class="btn btn-primary" type="button">หยุด</button>
+            <button id="btn-restart" class="btn" type="button">เริ่มใหม่</button>
+            <div class="speed-group" role="group" aria-label="ความเร็ว">
+              <button class="btn btn-speed" data-speed="0.5" type="button">0.5×</button>
+              <button class="btn btn-speed active" data-speed="1" type="button">1×</button>
+              <button class="btn btn-speed" data-speed="1.5" type="button">1.5×</button>
+              <button class="btn btn-speed" data-speed="2" type="button">2×</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Order-Picking Contextual Subbars (Urgent Drop Config & Stopover Toggle) -->
+        <div class="op-subbar hidden" id="op-urgent-bar">
+          <span class="op-subbar-badge">งานด่วน</span>
+          <label class="op-qty-chip">
+            สิงห์:
+            <select id="op-urgent-singha" class="op-qty-select">
+              <option value="0">0</option>
+              <option value="1">1</option>
+              <option value="2" selected>2</option>
+              <option value="3">3</option>
+            </select>
+          </label>
+          <label class="op-qty-chip">
+            Crystal:
+            <select id="op-urgent-crystal" class="op-qty-select">
+              <option value="0">0</option>
+              <option value="1" selected>1</option>
+              <option value="2">2</option>
+            </select>
+          </label>
+          <span id="op-urgent-pin-readout" class="op-pin-readout">หมุดปลายทาง: (2.6, 2.6) · คลิกในกรอบสีม่วงบนผัง 3D เพื่อย้ายจุดรับ</span>
+        </div>
+
+        <div class="op-subbar hidden" id="op-stopover-bar">
+          <span class="op-subbar-badge teal">กรณีเสริม</span>
+          <label class="toggle-chip active" for="chk-op-stopover">
+            <input id="chk-op-stopover" type="checkbox" checked />
+            <span>เปิดโต๊ะเสริมระหว่างทาง (T-EXTRA · Crystal)</span>
+          </label>
+          <span class="op-pin-readout">กล่องเริ่มด้วยสิงห์ 2 ขวด → แวะเก็บ Crystal 1 ขวดใส่กล่องเดิม → ส่งจุดส่ง A</span>
+        </div>
+
+        <!-- Single-Clock Timeline Scrubber -->
+        <div class="timeline-wrap">
+          <div class="timeline-markers" id="markers-abc">
+            <span style="left: 4%">R1: A หยิบ</span>
+            <span style="left: 23%" class="marker-b">R1: B ส่ง M2</span>
+            <span style="left: 41%">R1: C ยกลง</span>
+            <span style="left: 50%" class="marker-div">|</span>
+            <span style="left: 54%">R2: A หยิบ</span>
+            <span style="left: 73%" class="marker-b">R2: B ส่ง M3</span>
+            <span style="left: 91%">R2: C ยกลง</span>
+          </div>
+          <div class="timeline-markers hidden" id="markers-kitting">
+            <span style="left: 12%">S1</span>
+            <span style="left: 34%">S2</span>
+            <span style="left: 56%">S3</span>
+            <span style="left: 82%" class="marker-b">กล้อง QC</span>
+          </div>
+          <div class="timeline-markers hidden" id="markers-station-a">
+            <span style="left: 9%">1. ตะกร้า→กลาง</span>
+            <span style="left: 31%">2. จัดชุด 3 ชิ้น</span>
+            <span style="left: 53%" class="marker-b">3. กล้อง QC บนโต๊ะ</span>
+            <span style="left: 70%">4. ยกขึ้น MiR200</span>
+            <span style="left: 88%" class="marker-b">5. เซนเซอร์→รถออก</span>
+          </div>
+          <div class="timeline-markers hidden" id="markers-order-pick">
+            <span style="left: 8%">รับออเดอร์</span>
+            <span style="left: 28%">QR + หยิบลงกล่อง</span>
+            <span style="left: 52%" class="marker-b">ตรวจยอด / ส่งต่อ</span>
+            <span style="left: 78%">รถวิ่งส่ง</span>
+            <span style="left: 94%" class="marker-b">ถึงจุดรับ</span>
+          </div>
+          <div class="timeline-markers hidden" id="markers-warehouse">
+            <span style="left: 10%">สายพานคลังหลัก</span>
+            <span style="left: 28%" class="marker-b">เช็กยอด &amp; เลือกรถ</span>
+            <span style="left: 52%">UR ตั้งโต๊ะโหลดกล่อง</span>
+            <span style="left: 78%">วิ่งส่ง / แวะคลังย่อย</span>
+            <span style="left: 94%" class="marker-b">ไลน์ผลิต</span>
+          </div>
+          <input
+            id="timeline-slider"
+            type="range"
+            min="0"
+            max="56"
+            step="0.02"
+            value="0"
+            aria-label="ไทม์ไลน์แอนิเมชัน"
+          />
+        </div>
+
+        <div class="hint-row">
+          <span>ลากซ้าย: หมุน 360° • คลิกกลาง/ขวา: เลื่อน X/Y (Pan) • ล้อเมาส์: ซูม</span>
+          <span id="hint-shortcuts">Space: เล่น/หยุด • 1: ภาพรวม • 2: ดูการส่งต่อที่ B</span>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

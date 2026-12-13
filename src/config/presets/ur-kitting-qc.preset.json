@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "id": "ur-kitting-qc",
+  "label": "UR จัดชุด A/B + ตรวจด้วยกล้อง",
+  "baseScene": "capstone-amr-3d-abc",
+  "coordinateSystem": {
+    "axes": "Three.js Y-up, +X from A toward C",
+    "units": "illustrative scene units, not calibrated to Floor 9",
+    "positionFormat": "[x, y, z]",
+    "anchorConvention": "Positions are world-space unless a parent or local offset is specified. Equipment anchors are at the base, the camera anchor is its lens and arm poses use shoulder height."
+  },
+  "initialState": { "camera": "stationAKitting", "order": "A", "fault": "none", "transportEnabled": false, "playing": false },
+  "cameras": {
+    "stationAKitting": { "position": [-2.75, 3.30, 4.15], "target": [-5.80, 0.82, -0.05], "fov": 34 },
+    "transportOverview": { "reuse": "CAMERAS.overview" },
+    "stationBHandoff": { "reuse": "CAMERAS.stationB" }
+  },
+  "anchors": {
+    "stationATable": { "position": [-5.92, 0, 0.36], "reuse": "POSITIONS.tableA" },
+    "stationATray": { "position": [-5.92, 0.72, 0.74], "reuse": "POSITIONS.pickupSlots[0]" },
+    "stationADock": { "position": [-4.56, 0, 0], "reuse": "POSITIONS.dockA" },
+    "stationBDockM1": { "position": [-0.68, 0, 0], "reuse": "POSITIONS.dockBM1" },
+    "stationBDockM2": { "position": [0.82, 0, 0], "reuse": "POSITIONS.dockBTransport" },
+    "stationCDockM2": { "position": [4.80, 0, 0], "reuse": "POSITIONS.dockCTransport" },
+    "stationCTable": { "position": [6.16, 0, 0.36], "reuse": "POSITIONS.tableC" },
+    "stationCTray": { "position": [6.16, 0.72, 0.74], "reuse": "POSITIONS.unloadSlots[0]" },
+    "stationCFixedUr": { "position": [5.79, 0, -0.75], "reuse": "POSITIONS.pedestalC" }
+  },
+  "reuseObjects": [
+    { "id": "floor-and-docks", "source": "buildEnvironment", "visibility": "floor always; routes and dock markers for transport mode" },
+    { "id": "table-a", "source": "existing Station A table", "anchor": "stationATable" },
+    { "id": "tray-carrier", "source": "createBasket", "anchor": "stationATray", "variant": "basket frame and existing handle with new kitting insert and contents as children" },
+    { "id": "M1", "source": "createAMR and UR_on_M1", "anchor": "stationADock", "visibility": "transport only" },
+    { "id": "M2", "source": "createAMR", "anchor": "stationBDockM2", "visibility": "transport only" },
+    { "id": "station-c", "source": "existing table, pedestal, and UR_at_C", "visibility": "transport only" }
+  ],
+  "addObjects": [
+    { "id": "feed-table", "kind": "workTable", "position": [-5.92, 0, -1.02], "size": [0.78, 0.72, 0.78] },
+    { "id": "feed-ring", "kind": "partNest", "partType": "ring", "position": [-6.09, 0.72, -1.01], "partOffsets": [[0, 0, -0.12], [0, 0, 0.12]] },
+    { "id": "feed-block", "kind": "partNest", "partType": "block", "position": [-5.75, 0.72, -1.01], "partOffsets": [[0, 0, -0.12], [0, 0, 0.12]] },
+    { "id": "ur-a", "kind": "fixedUR", "reuseModel": "createRobotArm", "position": [-6.62, 0, -0.35], "pedestalSize": [0.52, 0.89, 0.52], "shoulderY": 1.12, "tool": "part-gripper" },
+    { "id": "part-gripper", "kind": "adjustableParallelJaw", "parent": "ur-a", "contact": "part side faces at part center height" },
+    { "id": "tray-insert", "kind": "threePocketInsert", "parent": "tray-carrier", "size": [0.46, 0.025, 0.30], "localPosition": [0, 0.2225, 0.025] },
+    { "id": "qc-camera", "kind": "overheadVisionCamera", "position": [-5.92, 2.12, 0.74], "target": [-5.92, 0.955, 0.74], "mountBase": [-6.68, 0, 0.96] },
+    { "id": "qc-frame", "kind": "inspectionRegion", "parent": "tray-insert", "visibility": "highlight only when inspecting the parked tray" }
+  ],
+  "parts": {
+    "ring": { "label": "แหวน", "shape": "ring with opposed flats", "size": [0.072, 0.032, 0.072], "color": "#3B82F6" },
+    "block": { "label": "บล็อก", "shape": "chamfered square block", "size": [0.072, 0.034, 0.072], "color": "#F59E0B" }
+  },
+  "tray": {
+    "handle": { "reuse": "DIMENSIONS.basket.gripHeight and original center handle geometry" },
+    "slotOffsetConvention": "Relative to tray-carrier root. Values mark each pocket floor, at the insert top; add half part height for its mesh center.",
+    "slots": {
+      "S1": [-0.145, 0.235, 0.105],
+      "S2": [0, 0.235, 0.105],
+      "S3": [0.145, 0.235, 0.105]
+    }
+  },
+  "orders": {
+    "A": { "S1": "ring", "S2": "block", "S3": "ring" },
+    "B": { "S1": "block", "S2": "ring", "S3": "block" }
+  },
+  "faults": {
+    "none": { "label": "ปกติ" },
+    "missingS3": { "label": "ขาดช่อง S3", "slot": "S3", "actual": null }
+  },
+  "steps": [
+    { "id": "SELECT_ORDER", "station": "A", "label": "เลือกออเดอร์ A หรือ B" },
+    { "id": "PICK_AND_KIT", "station": "A", "label": "UR ประจำ A จัดชิ้นส่วนลงช่อง S1–S3" },
+    { "id": "INSPECT", "station": "A", "label": "กล้องจำลองตรวจชนิดและจำนวนจากของในถาด" },
+    { "id": "QC_PASS", "station": "A", "label": "ชุดครบตามออเดอร์", "terminalWhenTransportDisabled": true },
+    { "id": "QC_HOLD", "station": "A", "label": "ชุดไม่ครบ ค้างถาดไว้ที่ A", "terminal": true },
+    { "id": "M1_LOAD_AND_MOVE", "station": "A→B", "label": "M1 รับถาดที่ผ่านแล้วและไป B", "requires": ["QC_PASS", "transportEnabled"] },
+    { "id": "HANDOFF_TO_M2", "station": "B", "label": "แขนบน M1 ส่งถาดให้ M2 ขณะรถทั้งคู่จอด" },
+    { "id": "M2_MOVE_AND_UNLOAD", "station": "B→C", "label": "M2 ไป C แล้ว UR ประจำ C ยกถาดลงโต๊ะ" }
+  ]
+}
